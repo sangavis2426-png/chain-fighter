@@ -41,38 +41,210 @@
     STATE.elapsed += dt;
   }
 
-  function render() {
-    ctx.clearRect(0, 0, STATE.width, STATE.height);
+  function drawBackground(groundY) {
+    // Sky / interior atmosphere gradient
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+    skyGrad.addColorStop(0, "#0e121a");
+    skyGrad.addColorStop(0.5, "#19202e");
+    skyGrad.addColorStop(1, "#2a2632");
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, STATE.width, groundY);
 
-    // Arena background
-    ctx.fillStyle = "#161a22";
-    ctx.fillRect(0, 0, STATE.width, STATE.height);
+    // Subtle warm horizon glow
+    const horizonGlow = ctx.createRadialGradient(
+      STATE.width / 2,
+      groundY - 40,
+      40,
+      STATE.width / 2,
+      groundY - 40,
+      540
+    );
+    horizonGlow.addColorStop(0, "rgba(255, 148, 66, 0.16)");
+    horizonGlow.addColorStop(0.6, "rgba(255, 108, 48, 0.06)");
+    horizonGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = horizonGlow;
+    ctx.fillRect(0, 0, STATE.width, groundY);
 
-    // Subtle ground line placeholder
-    const groundY = STATE.height - CONFIG.groundHeight;
-    ctx.fillStyle = "#222834";
+    // Distant silhouette skyline / foundry arches
+    ctx.fillStyle = "#121620";
+    const structures = [
+      { x: 0, w: 120, h: 250 },
+      { x: 140, w: 80, h: 310 },
+      { x: 250, w: 150, h: 190 },
+      { x: 430, w: 110, h: 260 },
+      { x: 580, w: 130, h: 220 },
+      { x: 740, w: 100, h: 290 },
+      { x: 870, w: 145, h: 200 },
+      { x: 1040, w: 95, h: 320 },
+      { x: 1160, w: 120, h: 240 },
+    ];
+    for (const s of structures) {
+      ctx.fillRect(s.x, groundY - s.h, s.w, s.h);
+    }
+
+    // Distant glowing window slits
+    ctx.fillStyle = "rgba(255, 178, 92, 0.25)";
+    for (let i = 0; i < 6; i++) {
+      const wx = 162 + i * 190;
+      ctx.fillRect(wx, groundY - 210, 10, 26);
+      ctx.fillRect(wx + 22, groundY - 210, 10, 26);
+    }
+  }
+
+  function drawHangingChain(anchorX, length, linkSize, phaseOffset) {
+    const sway = Math.sin(STATE.elapsed * 0.9 + phaseOffset) * 8;
+    const links = Math.floor(length / linkSize);
+
+    ctx.save();
+    for (let i = 0; i < links; i++) {
+      const t = i / links;
+      const x = anchorX + sway * t * t;
+      const y = i * linkSize;
+      const isVertical = i % 2 === 0;
+
+      ctx.strokeStyle = i % 2 === 0 ? "#4a5366" : "#373f4f";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      if (isVertical) {
+        ctx.ellipse(x, y + linkSize / 2, 4, linkSize * 0.55, 0, 0, Math.PI * 2);
+      } else {
+        ctx.ellipse(x, y + linkSize / 2, 6, linkSize * 0.35, 0, 0, Math.PI * 2);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawLantern(x, y, phaseOffset) {
+    const flicker = 0.85 + Math.sin(STATE.elapsed * 5.2 + phaseOffset) * 0.1;
+
+    // Warm radial glow
+    const glow = ctx.createRadialGradient(x, y, 4, x, y, 95 * flicker);
+    glow.addColorStop(0, "rgba(255, 190, 92, 0.45)");
+    glow.addColorStop(0.5, "rgba(255, 128, 48, 0.12)");
+    glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(x, y, 95 * flicker, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Lantern bracket & housing
+    ctx.fillStyle = "#2b3240";
+    ctx.fillRect(x - 10, y - 14, 20, 4);
+    ctx.fillRect(x - 8, y + 10, 16, 4);
+
+    // Inner flame core
+    ctx.fillStyle = "#ffd180";
+    ctx.fillRect(x - 6, y - 10, 12, 20);
+  }
+
+  function drawMidground(groundY) {
+    // Overhead steel beam
+    ctx.fillStyle = "#1c222e";
+    ctx.fillRect(0, 0, STATE.width, 28);
+    ctx.fillStyle = "#31394a";
+    ctx.fillRect(0, 24, STATE.width, 4);
+
+    // Hanging swaying chains
+    drawHangingChain(190, 195, 16, 0.0);
+    drawHangingChain(310, 135, 15, 1.4);
+    drawHangingChain(640, 120, 14, 2.2);
+    drawHangingChain(970, 145, 15, 0.8);
+    drawHangingChain(1090, 205, 16, 3.1);
+
+    // Side arena steel pillars
+    const pillarPositions = [70, STATE.width - 110];
+    for (const px of pillarPositions) {
+      ctx.fillStyle = "#232a38";
+      ctx.fillRect(px, 28, 40, groundY - 28);
+      ctx.fillStyle = "#364054";
+      ctx.fillRect(px + 4, 28, 6, groundY - 28);
+      ctx.fillStyle = "#181d27";
+      ctx.fillRect(px + 30, 28, 10, groundY - 28);
+
+      // Pillar rivets
+      ctx.fillStyle = "#4b566e";
+      for (let ry = 60; ry < groundY - 20; ry += 64) {
+        ctx.beginPath();
+        ctx.arc(px + 12, ry, 2.5, 0, Math.PI * 2);
+        ctx.arc(px + 28, ry, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Side lanterns
+    drawLantern(128, groundY - 260, 0.3);
+    drawLantern(STATE.width - 128, groundY - 260, 2.5);
+  }
+
+  function drawGround(groundY) {
+    // Base floor body
+    const floorGrad = ctx.createLinearGradient(0, groundY, 0, STATE.height);
+    floorGrad.addColorStop(0, "#353c4d");
+    floorGrad.addColorStop(0.18, "#252b38");
+    floorGrad.addColorStop(1, "#141820");
+    ctx.fillStyle = floorGrad;
     ctx.fillRect(0, groundY, STATE.width, CONFIG.groundHeight);
 
-    ctx.strokeStyle = "#3b4456";
+    // Top fighting surface bevel
+    ctx.fillStyle = "#525c73";
+    ctx.fillRect(0, groundY, STATE.width, 6);
+    ctx.fillStyle = "#77839e";
+    ctx.fillRect(0, groundY, STATE.width, 2);
+
+    // Concrete slab dividers
+    ctx.strokeStyle = "#1a1f29";
     ctx.lineWidth = 2;
+    const slabWidth = 80;
+    for (let x = slabWidth; x < STATE.width; x += slabWidth) {
+      ctx.beginPath();
+      ctx.moveTo(x, groundY + 6);
+      ctx.lineTo(x, STATE.height);
+      ctx.stroke();
+    }
+
+    // Horizontal trim line
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
     ctx.beginPath();
-    ctx.moveTo(0, groundY);
-    ctx.lineTo(STATE.width, groundY);
+    ctx.moveTo(0, groundY + 34);
+    ctx.lineTo(STATE.width, groundY + 34);
     ctx.stroke();
 
-    // Setup status text
-    ctx.fillStyle = "#e6e9ef";
-    ctx.font = "600 36px system-ui, -apple-system, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("CHAIN FIGHTER", STATE.width / 2, STATE.height / 2 - 20);
+    // Center arena marker
+    const centerX = STATE.width / 2;
+    ctx.fillStyle = "rgba(255, 168, 76, 0.55)";
+    ctx.fillRect(centerX - 36, groundY + 1, 72, 4);
+  }
 
-    ctx.fillStyle = "#94a0b8";
-    ctx.font = "400 20px system-ui, -apple-system, sans-serif";
-    ctx.fillText(
-      `Logical Resolution: ${CONFIG.logicalWidth} × ${CONFIG.logicalHeight} (Responsive 16:9)`,
-      STATE.width / 2,
-      STATE.height / 2 + 22
-    );
+  function drawArenaBounds(groundY) {
+    // Left and right corner posts
+    const posts = [38, STATE.width - 54];
+    for (const x of posts) {
+      ctx.fillStyle = "#2b3342";
+      ctx.fillRect(x, groundY - 96, 16, 96);
+      ctx.fillStyle = "#c9823c";
+      ctx.fillRect(x - 2, groundY - 102, 20, 8);
+    }
+
+    // Subtle chain rope suggestion along left/right foreground edges
+    ctx.strokeStyle = "#4f596e";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, groundY - 76);
+    ctx.lineTo(38, groundY - 70);
+    ctx.moveTo(STATE.width - 38, groundY - 70);
+    ctx.lineTo(STATE.width, groundY - 76);
+    ctx.stroke();
+  }
+
+  function render() {
+    const groundY = STATE.height - CONFIG.groundHeight;
+    ctx.clearRect(0, 0, STATE.width, STATE.height);
+
+    drawBackground(groundY);
+    drawMidground(groundY);
+    drawGround(groundY);
+    drawArenaBounds(groundY);
   }
 
   function gameLoop(timestamp) {
