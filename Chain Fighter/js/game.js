@@ -8,12 +8,31 @@
     groundHeight: 110,
   };
 
+  const GROUND_Y = CONFIG.logicalHeight - CONFIG.groundHeight;
+
   const STATE = {
     width: CONFIG.logicalWidth,
     height: CONFIG.logicalHeight,
     dpr: 1,
     lastTime: 0,
     elapsed: 0,
+  };
+
+  const player = {
+    x: 260,
+    y: GROUND_Y - 120,
+    width: 56,
+    height: 120,
+    vx: 0,
+    vy: 0,
+    speed: 360,
+    jumpForce: 680,
+    facing: 1, // 1 = right, -1 = left
+    onGround: true,
+    health: 100,
+    maxHealth: 100,
+    color: "#38bdf8",
+    accentColor: "#f59e0b",
   };
 
   function resizeCanvas() {
@@ -237,14 +256,101 @@
     ctx.stroke();
   }
 
+  function drawPlayer(p) {
+    const breathe = Math.sin(STATE.elapsed * 3.5) * 2.5;
+    const centerX = p.x + p.width / 2;
+    const footY = p.y + p.height;
+
+    ctx.save();
+
+    // Ground contact shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
+    ctx.beginPath();
+    ctx.ellipse(centerX, GROUND_Y + 4, p.width * 0.62, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Flip horizontally based on facing direction
+    ctx.translate(centerX, footY);
+    ctx.scale(p.facing, 1);
+
+    // Back leg
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(-16, -42, 14, 42);
+    // Front leg
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(4, -42, 15, 42);
+    // Boots
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(-18, -10, 18, 10);
+    ctx.fillRect(4, -10, 20, 10);
+
+    // Torso / jacket
+    ctx.fillStyle = p.color;
+    ctx.fillRect(-18, -88 + breathe, 36, 48);
+    // Chest strap / chain accent
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-16, -86 + breathe);
+    ctx.lineTo(16, -44 + breathe);
+    ctx.stroke();
+
+    // Belt
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(-19, -46 + breathe * 0.4, 38, 7);
+    ctx.fillStyle = p.accentColor;
+    ctx.fillRect(-5, -46 + breathe * 0.4, 10, 7);
+
+    // Back arm
+    ctx.fillStyle = "#0284c7";
+    ctx.fillRect(-26, -82 + breathe, 10, 34);
+    ctx.fillStyle = "#94a3b8"; // metallic gauntlet
+    ctx.fillRect(-27, -54 + breathe, 12, 10);
+
+    // Front arm with coiled chain cuff
+    ctx.fillStyle = "#7dd3fc";
+    ctx.fillRect(16, -82 + breathe, 11, 32);
+    ctx.fillStyle = "#cbd5e1";
+    ctx.fillRect(15, -56 + breathe, 13, 12);
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(15, -56 + breathe, 13, 12);
+
+    // Head
+    ctx.fillStyle = "#f1c27d";
+    ctx.fillRect(-12, -114 + breathe, 24, 24);
+    // Eye
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(3, -106 + breathe, 5, 4);
+
+    // Hair / headband
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(-13, -118 + breathe, 26, 8);
+    ctx.fillStyle = p.accentColor;
+    ctx.fillRect(-13, -112 + breathe, 26, 5);
+    // Headband tail waving slightly
+    ctx.fillStyle = p.accentColor;
+    const tailWave = Math.sin(STATE.elapsed * 5) * 3;
+    ctx.beginPath();
+    ctx.moveTo(-13, -110 + breathe);
+    ctx.lineTo(-27, -104 + breathe + tailWave);
+    ctx.lineTo(-24, -99 + breathe + tailWave);
+    ctx.lineTo(-13, -106 + breathe);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   function render() {
-    const groundY = STATE.height - CONFIG.groundHeight;
+    const groundY = GROUND_Y;
     ctx.clearRect(0, 0, STATE.width, STATE.height);
 
     drawBackground(groundY);
     drawMidground(groundY);
     drawGround(groundY);
     drawArenaBounds(groundY);
+    drawPlayer(player);
   }
 
   function gameLoop(timestamp) {
