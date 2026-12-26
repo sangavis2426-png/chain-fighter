@@ -6,6 +6,8 @@
     logicalWidth: 1280,
     logicalHeight: 720,
     groundHeight: 110,
+    arenaLeft: 54,
+    arenaRight: 1280 - 54,
   };
 
   const GROUND_Y = CONFIG.logicalHeight - CONFIG.groundHeight;
@@ -56,8 +58,41 @@
     ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
   }
 
+  const keys = {
+    left: false,
+    right: false,
+  };
+
+  function handleKeyChange(event, isPressed) {
+    const key = event.key.toLowerCase();
+    if (key === "arrowleft" || key === "a") {
+      keys.left = isPressed;
+      event.preventDefault();
+    } else if (key === "arrowright" || key === "d") {
+      keys.right = isPressed;
+      event.preventDefault();
+    }
+  }
+
   function update(dt) {
     STATE.elapsed += dt;
+
+    // Horizontal movement
+    let moveDir = 0;
+    if (keys.left) moveDir -= 1;
+    if (keys.right) moveDir += 1;
+
+    player.vx = moveDir * player.speed;
+    player.x += player.vx * dt;
+
+    if (moveDir !== 0) {
+      player.facing = moveDir;
+    }
+
+    // Clamp player within arena boundaries
+    const maxX = CONFIG.arenaRight - player.width;
+    if (player.x < CONFIG.arenaLeft) player.x = CONFIG.arenaLeft;
+    if (player.x > maxX) player.x = maxX;
   }
 
   function drawBackground(groundY) {
@@ -257,7 +292,11 @@
   }
 
   function drawPlayer(p) {
-    const breathe = Math.sin(STATE.elapsed * 3.5) * 2.5;
+    const isMoving = Math.abs(p.vx) > 0;
+    const walkCycle = isMoving ? Math.sin(STATE.elapsed * 12) : 0;
+    const breathe = isMoving ? Math.abs(walkCycle) * 3 : Math.sin(STATE.elapsed * 3.5) * 2.5;
+    const legSwing = walkCycle * 10;
+    const armSwing = -walkCycle * 8;
     const centerX = p.x + p.width / 2;
     const footY = p.y + p.height;
 
@@ -275,14 +314,14 @@
 
     // Back leg
     ctx.fillStyle = "#1e293b";
-    ctx.fillRect(-16, -42, 14, 42);
+    ctx.fillRect(-16 - legSwing * 0.6, -42, 14, 42);
     // Front leg
     ctx.fillStyle = "#334155";
-    ctx.fillRect(4, -42, 15, 42);
+    ctx.fillRect(4 + legSwing * 0.6, -42, 15, 42);
     // Boots
     ctx.fillStyle = "#0f172a";
-    ctx.fillRect(-18, -10, 18, 10);
-    ctx.fillRect(4, -10, 20, 10);
+    ctx.fillRect(-18 - legSwing * 0.6, -10, 18, 10);
+    ctx.fillRect(4 + legSwing * 0.6, -10, 20, 10);
 
     // Torso / jacket
     ctx.fillStyle = p.color;
@@ -303,18 +342,18 @@
 
     // Back arm
     ctx.fillStyle = "#0284c7";
-    ctx.fillRect(-26, -82 + breathe, 10, 34);
+    ctx.fillRect(-26 + armSwing * 0.5, -82 + breathe, 10, 34);
     ctx.fillStyle = "#94a3b8"; // metallic gauntlet
-    ctx.fillRect(-27, -54 + breathe, 12, 10);
+    ctx.fillRect(-27 + armSwing * 0.5, -54 + breathe, 12, 10);
 
     // Front arm with coiled chain cuff
     ctx.fillStyle = "#7dd3fc";
-    ctx.fillRect(16, -82 + breathe, 11, 32);
+    ctx.fillRect(16 - armSwing * 0.5, -82 + breathe, 11, 32);
     ctx.fillStyle = "#cbd5e1";
-    ctx.fillRect(15, -56 + breathe, 13, 12);
+    ctx.fillRect(15 - armSwing * 0.5, -56 + breathe, 13, 12);
     ctx.strokeStyle = "#475569";
     ctx.lineWidth = 2;
-    ctx.strokeRect(15, -56 + breathe, 13, 12);
+    ctx.strokeRect(15 - armSwing * 0.5, -56 + breathe, 13, 12);
 
     // Head
     ctx.fillStyle = "#f1c27d";
@@ -366,6 +405,8 @@
   function init() {
     resizeCanvas();
     window.addEventListener("resize", resizeCanvas);
+    window.addEventListener("keydown", (e) => handleKeyChange(e, true));
+    window.addEventListener("keyup", (e) => handleKeyChange(e, false));
     render();
     requestAnimationFrame(gameLoop);
   }
